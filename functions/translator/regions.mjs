@@ -35,6 +35,26 @@ export const COMMERCIAL_REGIONS = {
 };
 const NAMES = new Set(Object.values(COMMERCIAL_REGIONS));
 
+// Other partitions are not commercial regions, but a launch that exists only there is stored under
+// the partition's label instead of an empty value, so the site can filter on it. Labels are only
+// kept when no commercial region applies; next to commercial regions they are dropped.
+export const PARTITION_LABELS = {
+  gov: 'AWS GovCloud(미국)',
+  eusc: 'AWS European Sovereign Cloud(독일)',
+  cn: '중국',
+};
+const PARTITION_NAMES = new Set(Object.values(PARTITION_LABELS));
+const PARTITION_PATTERNS = [
+  ['gov', /govcloud|^us-gov-/i],
+  ['eusc', /sovereign|주권|^유럽\(독일\)$|^eusc-/i],
+  ['cn', /중국|china|^cn-/i],
+];
+// Partition labels named in `text` (a region phrase or an English title), in a fixed order.
+export function partitionLabels(text) {
+  const s = String(text ?? '');
+  return PARTITION_PATTERNS.filter(([, re]) => re.test(s)).map(([k]) => PARTITION_LABELS[k]);
+}
+
 // '(도시)' part of each commercial name -> full name, for near-miss prefixes such as
 // '캐나다(캘거리)' or '남미(상파울루)'. Only cities that occur once are used.
 const BY_CITY = (() => {
@@ -62,8 +82,8 @@ const REGION_CODE = /^[a-z]{2}-[a-z]+-\d$/;
 // removed as not a commercial region (for logging).
 export function canonicalizeRegions(raw) {
   const text = String(raw ?? '').trim();
-  // Empty means "no commercial region" (GovCloud-only, set by this function or the region
-  // resolver). Keep it so a second run is a no-op. The translator substitutes ALL_REGIONS for an
+  // Empty means "no region known" (not a region at all, or a partition we cannot name). Keep it
+  // so a second run is a no-op. The translator substitutes ALL_REGIONS for an
   // empty model answer before calling this.
   if (!text) return { value: '', dropped: [] };
   if (SERVICE_MARKER.test(text) || text.startsWith('__SERVICE__:')) return { value: text, dropped: [] };
@@ -71,7 +91,9 @@ export function canonicalizeRegions(raw) {
   const parts = text.split(/[,;]/).map(s => s.trim()).filter(Boolean);
   const kept = [], dropped = [];
   let all = false, otherPartition = false;
+  const partitions = [];
   for (const p of parts) {
+    if (PARTITION_NAMES.has(p)) { partitions.push(p); otherPartition = true; continue; }
     if (NAMES.has(p)) { kept.push(p); continue; }
     if (REGION_CODE.test(p) && COMMERCIAL_REGIONS[p]) { kept.push(COMMERCIAL_REGIONS[p]); continue; }
     // "all (commercial) regions" counts as all regions. A phrase that names another partition
@@ -81,7 +103,7 @@ export function canonicalizeRegions(raw) {
     // and is dropped rather than guessed. GovCloud(미국) is a partition name, not a geography.
     if (ALL_PHRASE.test(p) && (!OTHER_PARTITION.test(p) || COMMERCIAL_WORD.test(p))
         && !GEOGRAPHY.test(p.replace(/govcloud\s*\([^)]*\)/gi, ''))) { all = true; continue; }
-    if (OTHER_PARTITION.test(p)) { otherPartition = true; dropped.push(p); continue; }
+    if (OTHER_PARTITION.test(p)) { otherPartition = true; partitions.push(...partitionLabels(p)); dropped.push(p); continue; }
     const city = p.match(/\(([^)]+)\)$/)?.[1];
     if (city && BY_CITY.has(city)) { kept.push(BY_CITY.get(city)); continue; }
     dropped.push(p);
@@ -89,7 +111,8 @@ export function canonicalizeRegions(raw) {
   if (all) return { value: ALL_REGIONS, dropped };
   const unique = [...new Set(kept)];
   if (unique.length) return { value: unique.join(', '), dropped };
-  // Nothing commercial left. Only another partition (GovCloud-only launch) -> no regions.
-  // Text that is not a region at all -> also no regions rather than a guessed '모든 AWS 리전'.
-  return { value: '', dropped, otherPartitionOnly: otherPartition };
+  // Nothing commercial left. Only another partition (GovCloud-only launch) -> that partition's label.
+  // Text that is not a region at all -> no regions rather than a guessed '모든 AWS 리전'.
+  const labels = [...new Set(partitions)];
+  return { value: labels.join(', '), dropped: dropped.filter(d => !PARTITION_NAMES.has(d)), otherPartitionOnly: otherPartition };
 }

@@ -2,7 +2,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { BedrockRuntimeClient, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { SQSClient, SendMessageCommand } from '@aws-sdk/client-sqs';
-import { canonicalizeRegions } from './regions.mjs';
+import { canonicalizeRegions, partitionLabels } from './regions.mjs';
 
 const TABLE = process.env.TABLE_NAME;
 const REGION_RESOLVER_QUEUE_URL = process.env.REGION_RESOLVER_QUEUE_URL;
@@ -239,7 +239,10 @@ export const handler = async (event) => {
       const merged = mergeRegions(llmRegions, regexRegions);
       const serviceMatch = merged.match(/^__SERVICE__:(.+)$/);
       // 표준 이름·'모든 AWS 리전'·서비스 표시 중 하나로 맞춘다(상용 리전 외와 리전이 아닌 값은 뺀다).
-      const { value: regionsVal, dropped } = serviceMatch ? { value: merged, dropped: [] } : canonicalizeRegions(merged);
+      const canon = serviceMatch ? { value: merged, dropped: [] } : canonicalizeRegions(merged);
+      // 모델이 빈 값을 줬는데 제목이 GovCloud·European Sovereign Cloud 전용 출시를 말하면 그 파티션 이름을 저장한다.
+      const regionsVal = canon.value || (serviceMatch ? '' : partitionLabels(title).join(', '));
+      const dropped = canon.dropped;
       if (dropped.length) console.log(`REGIONS_DROPPED ${guid}: ${dropped.join(' | ')}`);
 
       await ddb.send(new UpdateCommand({
