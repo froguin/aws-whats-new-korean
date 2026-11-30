@@ -96,6 +96,7 @@ const RULES = `<rules>
   - "all regions" 또는 글로벌 서비스 → "모든 AWS 리전" (정확히 이 문구. "모든 상용 리전", "모든 상업용 및 GovCloud 리전" 같은 변형 금지)
   - 상용 리전만 다룸: AWS GovCloud(US), 중국, AWS European Sovereign Cloud는 추출하지 않음
   - 이런 비상용 리전에서만 출시된 경우 → "" (빈 문자열). "모든 AWS 리전"으로 쓰지 말 것
+  - 원문이 특정 지역·리전을 전혀 언급하지 않으면(리전 한정 없이 발표된 기능·서비스) "" 가 아니라 "모든 AWS 리전"
   - 로컬 영역(Local Zone), 엣지 로케이션, 파트너 메트로, CRIS 프로파일 이름은 리전이 아니므로 출력하지 않음
   - "available in all regions where X is available" 패턴 → "__SERVICE__:서비스코드" (예: "__SERVICE__:eks", "__SERVICE__:lambda"). 콜론 뒤에는 서비스 코드 하나만 쓰고 리전 코드를 붙이지 말 것. 구체적 리전이 나열돼 있으면 이 형식 대신 리전을 나열
   - 구체적 리전이 나열된 경우 → 나열된 리전을 하나도 빠짐없이 모두 추출하여 한국어로 변환. US East, US West 포함 절대 누락 금지
@@ -234,7 +235,7 @@ export const handler = async (event) => {
 
       const ft = Array.isArray(r.features) ? r.features.join(', ') : (r.features || '');
       const regexRegions = extractRegionsFromText(description);
-      // 필드가 없으면 '모든 AWS 리전', 빈 문자열이면 비상용 리전 전용(빈 값 유지).
+      // 필드가 없으면 '모든 AWS 리전', 빈 문자열이면 비상용 리전·로컬 존 등 상용 리전이 아닌 곳 전용(파티션이면 아래에서 이름을 채움).
       const llmRegions = r.regions == null ? '모든 AWS 리전' : String(r.regions).trim();
       const merged = mergeRegions(llmRegions, regexRegions);
       const serviceMatch = merged.match(/^__SERVICE__:(.+)$/);
