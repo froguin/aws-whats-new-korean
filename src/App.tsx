@@ -84,6 +84,8 @@ function timeAgo(d: string): string {
 }
 // 리전 코드 -> 한국어 이름. functions/region-resolver/handler.js의 표와 같다.
 // 표에 이름이 없던 시절 코드(예: ap-southeast-7)로 저장된 기사도 이름으로 보이게 한다.
+// 상용 리전이 없는 출시(GovCloud·European Sovereign Cloud 전용)는 'AWS GovCloud(미국)'처럼 파티션 이름이 저장되고,
+// 표에 없는 값이므로 그대로 표시되어 리전 필터 옵션에도 나타난다. 전체 리전에는 포함되지 않는다.
 const REGION_NAMES: Record<string, string> = {
   'us-east-1': '미국 동부(버지니아 북부)', 'us-east-2': '미국 동부(오하이오)',
   'us-west-1': '미국 서부(북부 캘리포니아)', 'us-west-2': '미국 서부(오레곤)',

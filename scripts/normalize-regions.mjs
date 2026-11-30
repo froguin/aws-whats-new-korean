@@ -9,7 +9,7 @@
 // re-queue those to the region resolver instead. The publisher picks the changes up on its
 // next run (every 15 minutes).
 import { execFileSync } from 'node:child_process';
-import { canonicalizeRegions } from '../functions/translator/regions.mjs';
+import { canonicalizeRegions, partitionLabels } from '../functions/translator/regions.mjs';
 
 const REGION = 'ap-northeast-2';
 const args = process.argv.slice(2);
@@ -40,7 +40,10 @@ let changed = 0;
 for (const it of items) {
   const before = it.regions?.S;
   if (before === undefined) continue;
-  const { value: after, dropped } = canonicalizeRegions(before);
+  const canon = canonicalizeRegions(before);
+  // 빈 값(상용 리전 없음)인 기사는 영문 제목이 GovCloud·European Sovereign Cloud 전용 출시를 말하면 그 파티션 이름을 쓴다.
+  const after = canon.value || (/ 가용 리전$|^__SERVICE__:/.test(before) ? '' : partitionLabels(it.title_en?.S).join(', '));
+  const dropped = canon.dropped;
   if (after === before) continue;
   changed++;
   console.log(`${it.pk.S}  ${(it.title_en?.S || '').slice(0, 70)}`);
