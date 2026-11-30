@@ -15,7 +15,7 @@ AWS 공식 [새로운 소식(What's New)](https://aws.amazon.com/new/) 발표를
 - Cloudscape Design System 기반 반응형 UI
   - PC: Table + PropertyFilter + CollectionPreferences + SplitPanel(bottom)
   - 모바일: Cards + 전체화면 상세 뷰
-  - 다크 모드, Amazon Ember 폰트
+  - 다크 모드, Ember Modern Text UI 폰트
 - 완전 서버리스 — 프리티어 한도 안에서 운영 (Bedrock 종량제만 과금)
 
 ## 아키텍처
