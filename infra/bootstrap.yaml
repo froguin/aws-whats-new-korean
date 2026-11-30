@@ -12,12 +12,14 @@ Parameters:
     Type: CommaDelimitedList
     Description: >-
       OIDC subjects (main branch only) allowed to deploy infra. These are the exact values GitHub
-      emits for each repo (bedrock uses the immutable owner@id/repo@id format). kiro-handbook and
-      amazon-quick-handbook stay on Amplify (the account allows only 3 FREE flat-rate plans), so they are
-      not listed; add their subjects here again if they ever move.
+      emits for each repo (bedrock-pricing-compare and aws-reinvent-live use the immutable
+      owner@id/repo@id format). All 3 FREE flat-rate plan slots on this account are now assigned
+      (aws-whats-new-korean, bedrock-pricing-compare, aws-reinvent-live); kiro-handbook and
+      amazon-quick-handbook stay on Amplify and are not listed unless they ever move.
     Default: >-
       repo:froguin/aws-whats-new-korean:ref:refs/heads/main,
-      repo:froguin@1848532/bedrock-pricing-compare@1423976117:ref:refs/heads/main
+      repo:froguin@1848532/bedrock-pricing-compare@1423976117:ref:refs/heads/main,
+      repo:froguin@1848532/aws-reinvent-live@1478224462:ref:refs/heads/main
   HostedZoneId:
     Type: String
     Default: Z01517412DUMQ2XQU1189

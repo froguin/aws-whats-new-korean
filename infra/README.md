@@ -14,10 +14,13 @@ all repos side by side under `~/Documents/github/`.
 | `dns-cutover.sh` | Switches a host name to the new distribution in one atomic Route 53 change batch. |
 
 Each site repo keeps only its parameters: `infra/site/params.env`
-(bedrock-pricing-compare and this repo's own `site/params.env` for release.awskr.net).
-kiro-handbook and amazon-quick-handbook were prepared too but stay on Amplify: this AWS account
-allows only 3 FREE flat-rate plans (not increasable); release.awskr.net and bedrock-compare use two
-of them. Moving them needs a Pro plan ($15/month each) or a free slot.
+(`bedrock-pricing-compare`, `aws-reinvent-live`, and this repo's own `site/params.env` for
+`release.awskr.net`).
+`kiro-handbook` and `amazon-quick-handbook` were prepared too but stay on Amplify: this AWS account
+allows only 3 FREE flat-rate plans (not increasable), and all 3 slots are now assigned to
+`release.awskr.net` (`froguin/aws-whats-new-korean`), `bedrock-compare.awskr.net`
+(`froguin/bedrock-pricing-compare`), and `reinvent.awskr.net` (`froguin/aws-reinvent-live`).
+Moving any additional site needs a Pro plan ($15/month each) or a free slot.
 
 Why one web ACL per site: a flat-rate plan cannot reuse a web ACL (or CloudFront function) that is
 associated with another distribution, and Amplify cannot join a plan. The rules are defined once in the
@@ -31,14 +34,15 @@ After setup, a push to `main` deploys the infra; nothing is run by hand again.
 
 | Workflow | Where | Runs when |
 |---|---|---|
-| `infra.yml` | this repo | `infra/cert.yaml`, `infra/site/**`, `infra/deploy-site.sh` change: deploys the wildcard cert, then release.awskr.net |
+| `infra.yml` | this repo | `infra/cert.yaml`, `infra/site/**`, `infra/deploy-site.sh` change: deploys the wildcard cert, then `release.awskr.net` |
 | `deploy-site-infra.yml` | this repo (reusable) | called by the workflows below |
-| `infra.yml` | bedrock-pricing-compare | that repo's `infra/site/params.env` changes (or manual run with `preview=true`) |
+| `infra.yml` | `bedrock-pricing-compare` | that repo's `infra/site/params.env` changes (`bedrock-compare.awskr.net`, or manual run with `preview=true`) |
+| `infra.yml` | `aws-reinvent-live` | that repo's `infra/site/params.env` changes (`reinvent.awskr.net`, 3rd FREE flat-rate plan site; or manual run with `preview=true`) |
 
 Security model: the GitHub role `awskr-infra-deploy` can only run `awskr-*` stacks and hand the work to
 the CloudFormation execution role `awskr-infra-cfn-execution`, which holds the broad permissions.
-Both trust only the `main` branch of the four repos (exact OIDC subjects are in `bootstrap.yaml`;
-three repos use the immutable `owner@id/repo@id` format). Workflows never run on pull requests.
+Both trust only the `main` branch of the three repos (exact OIDC subjects are in `bootstrap.yaml`;
+`bedrock-pricing-compare` and `aws-reinvent-live` use the immutable `owner@id/repo@id` format). Workflows never run on pull requests.
 Optional hardening: branch protection on `main`; the execution role can create IAM roles named
 `awskr-site-*` and uses `pricingplanmanager:*` until the exact action names are known.
 
@@ -49,7 +53,7 @@ aws cloudformation deploy --region us-east-1 --stack-name awskr-infra-bootstrap 
   --template-file bootstrap.yaml --capabilities CAPABILITY_NAMED_IAM
 ROLE=$(aws cloudformation describe-stacks --region us-east-1 --stack-name awskr-infra-bootstrap \
   --query "Stacks[0].Outputs[?OutputKey=='InfraDeployRoleArn'].OutputValue" --output text)
-for r in aws-whats-new-korean bedrock-pricing-compare; do
+for r in aws-whats-new-korean bedrock-pricing-compare aws-reinvent-live; do
   gh variable set AWS_INFRA_ROLE_ARN --repo froguin/$r --body "$ROLE"
 done
 ```
