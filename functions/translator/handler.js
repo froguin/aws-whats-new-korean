@@ -234,14 +234,16 @@ export const handler = async (event) => {
 
       const ft = Array.isArray(r.features) ? r.features.join(', ') : (r.features || '');
       const regexRegions = extractRegionsFromText(description);
-      // 필드가 없으면 '모든 AWS 리전', 빈 문자열이면 비상용 리전 전용(빈 값 유지).
+      // 필드가 없으면 '모든 AWS 리전'. 빈 문자열은 아래에서 파티션 전용이면 파티션 이름, 언급이 없으면 전체 리전으로 바꾼다.
       const llmRegions = r.regions == null ? '모든 AWS 리전' : String(r.regions).trim();
       const merged = mergeRegions(llmRegions, regexRegions);
       const serviceMatch = merged.match(/^__SERVICE__:(.+)$/);
       // 표준 이름·'모든 AWS 리전'·서비스 표시 중 하나로 맞춘다(상용 리전 외와 리전이 아닌 값은 뺀다).
       const canon = serviceMatch ? { value: merged, dropped: [] } : canonicalizeRegions(merged);
       // 모델이 빈 값을 줬는데 제목이 GovCloud·European Sovereign Cloud 전용 출시를 말하면 그 파티션 이름을 저장한다.
-      const regionsVal = canon.value || (serviceMatch ? '' : partitionLabels(title).join(', '));
+      let regionsVal = canon.value || (serviceMatch ? '' : partitionLabels(title).join(', '));
+      // 원문이 특정 리전을 말하지 않으면(모델이 빈 값을 주고 버려진 값도 없음) 전체 리전으로 본다.
+      if (!regionsVal && !serviceMatch && canon.dropped.length === 0) regionsVal = '모든 AWS 리전';
       const dropped = canon.dropped;
       if (dropped.length) console.log(`REGIONS_DROPPED ${guid}: ${dropped.join(' | ')}`);
 
