@@ -36,10 +36,11 @@ function cloudscapeFontToken(): Plugin {
       if (!code.includes(PLACEHOLDER)) this.error(`${PLACEHOLDER} not found in src/fonts.css`);
       return { code: code.replaceAll(PLACEHOLDER, hash), map: null };
     },
-    // The CSS above is also inlined into JS by some Cloudscape modules; fail loudly if any survives.
+    // Fail loudly if "Open Sans" survives anywhere in the output (CSS assets or JS chunks).
     generateBundle(_, bundle) {
-      const left = Object.values(bundle).filter(f => f.type === 'asset' && String(f.fileName).endsWith('.css')
-        && String((f as { source: string | Uint8Array }).source).includes('Open Sans'));
+      const text = (f: (typeof bundle)[string]) => f.type === 'chunk' ? f.code
+        : typeof f.source === 'string' ? f.source : new TextDecoder().decode(f.source);
+      const left = Object.values(bundle).filter(f => /\.(css|js)$/.test(f.fileName) && text(f).includes('Open Sans'));
       if (left.length) this.error(`"Open Sans" still in ${left.map(f => f.fileName).join(', ')}`);
     },
   };
