@@ -153,6 +153,16 @@ class ChunkErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
+// 기사 퍼머링크. id는 기사 GUID의 SHA-1(40자)이며 주소는 https://whats-new.awskr.net/#a/<id> 형식이다.
+// 다른 사이트(reinvent.awskr.net 등)도 이 형식으로 링크하므로 바꾸지 않는다.
+function permalinkId(hash: string): string | null {
+  const m = hash.match(/^#a\/([0-9a-f]{40})$/i);
+  return m ? m[1].toLowerCase() : null;
+}
+function articlePermalink(id: string): string {
+  return `${window.location.origin}/#a/${id}`;
+}
+
 function useIsMobile() {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches);
   useEffect(() => {
@@ -327,6 +337,55 @@ export default function App() {
       : "AWS 새로운 소식 한국어 요약";
   }, [selectedItems]);
 
+  // ── Permalink: #a/<기사 id> 로 열면 그 기사를 선택해 상세를 연다 ──
+  // 기사를 고르면 주소도 그 기사로 바꿔(replaceState) 그대로 복사·공유할 수 있게 한다.
+  // 처음 불러온 뒤, 새로고침으로 목록이 바뀐 뒤, 열린 탭에서 주소의 #a/<id>만 바꿨을 때(hashchange) 모두 적용한다.
+  const [permalinkDone, setPermalinkDone] = useState(false);
+  const openPermalink = useCallback(() => {
+    const id = permalinkId(window.location.hash);
+    if (!id) return;
+    const found = items.find(i => i.id === id);
+    if (!found) {
+      setFlashItems([{ type: 'warning', content: '링크한 소식을 찾지 못했습니다. 목록에서 찾아보세요.', dismissible: true, dismissLabel: '닫기', onDismiss: () => setFlashItems([]), id: 'permalink-missing' }]);
+      return;
+    }
+    // 정렬·필터가 바뀌었을 수 있으니 필터를 풀고 기본 정렬(최신순)에서 그 기사가 있는 페이지로 이동한다.
+    setQuery({ tokens: [], operation: 'and' });
+    setSortingColumn({ sortingField: 'pubDate' });
+    setSortingDescending(true);
+    const index = [...items].sort((a, b) => (b.pubDate || '').localeCompare(a.pubDate || '')).findIndex(i => i.id === id);
+    setPage(Math.floor(Math.max(0, index) / pageSize) + 1);
+    setSelectedItems([found]);
+    setSplitOpen(true);
+  }, [items, pageSize]);
+  useEffect(() => {
+    if (loading || !items.length) return;
+    openPermalink();
+    setPermalinkDone(true);
+  }, [items, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!permalinkDone) return;
+    window.addEventListener('hashchange', openPermalink);
+    return () => window.removeEventListener('hashchange', openPermalink);
+  }, [openPermalink, permalinkDone]);
+  useEffect(() => {
+    if (!permalinkDone) return;
+    const id = selectedItems[0]?.id;
+    const next = id ? `#a/${id}` : '';
+    if (window.location.hash !== next) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}${next}`);
+    }
+  }, [selectedItems, permalinkDone]);
+  const copyPermalink = (item: Article) => {
+    const url = articlePermalink(item.id);
+    const fallback = () => { window.prompt('이 링크를 복사하세요', url); };
+    if (!navigator.clipboard?.writeText) { fallback(); return; }
+    navigator.clipboard.writeText(url).then(
+      () => setFlashItems([{ type: 'success', content: '링크를 복사했습니다.', dismissible: true, dismissLabel: '닫기', onDismiss: () => setFlashItems([]), id: 'permalink-copied' }]),
+      fallback,
+    );
+  };
+
   // ── Filtering ──
   // PropertyFilter는 element query 기반으로 좁은 화면에서도 스스로 반응형 렌더링하므로,
   // PC/모바일 모두 동일한 query(PropertyFilter) 기반 필터 로직을 사용한다.
@@ -437,7 +496,10 @@ export default function App() {
           {detail.titleEn && detail.title !== detail.titleEn && (
             <Box color="text-body-secondary" fontSize="body-s">{detail.titleEn}</Box>
           )}
-          <Link href={detail.url} external>AWS 원문 보기</Link>
+          <SpaceBetween direction="horizontal" size="m" alignItems="center">
+            <Link href={detail.url} external>AWS 원문 보기</Link>
+            <Button iconName="copy" variant="inline-link" onClick={() => copyPermalink(detail)}>링크 복사</Button>
+          </SpaceBetween>
         </SpaceBetween>
         <SpaceBetween size="m">
           {getWhatChanged(detail.summary) && (
@@ -577,7 +639,10 @@ export default function App() {
         {detail.target && <Box><Box variant="awsui-key-label">대상</Box><Box>{detail.target}</Box></Box>}
         {detail.features && <Box><Box variant="awsui-key-label">주요 기능</Box><Box>{detail.features}</Box></Box>}
         {detailRegions.length > 0 && <Box><Box variant="awsui-key-label">리전</Box><Box fontSize="body-s">{detailRegions.join(', ')}</Box></Box>}
-        <Link href={detail.url} external>AWS 원문 보기</Link>
+        <SpaceBetween direction="horizontal" size="m" alignItems="center">
+          <Link href={detail.url} external>AWS 원문 보기</Link>
+          <Button iconName="copy" variant="inline-link" onClick={() => copyPermalink(detail)}>링크 복사</Button>
+        </SpaceBetween>
       </SpaceBetween>
     </SpaceBetween>
   ) : null;
