@@ -339,10 +339,9 @@ export default function App() {
 
   // ── Permalink: #a/<기사 id> 로 열면 그 기사를 선택해 상세를 연다 ──
   // 기사를 고르면 주소도 그 기사로 바꿔(replaceState) 그대로 복사·공유할 수 있게 한다.
+  // 처음 불러온 뒤, 새로고침으로 목록이 바뀐 뒤, 열린 탭에서 주소의 #a/<id>만 바꿨을 때(hashchange) 모두 적용한다.
   const [permalinkDone, setPermalinkDone] = useState(false);
-  useEffect(() => {
-    if (permalinkDone || loading || !items.length) return;
-    setPermalinkDone(true);
+  const openPermalink = useCallback(() => {
     const id = permalinkId(window.location.hash);
     if (!id) return;
     const found = items.find(i => i.id === id);
@@ -350,12 +349,25 @@ export default function App() {
       setFlashItems([{ type: 'warning', content: '링크한 소식을 찾지 못했습니다. 목록에서 찾아보세요.', dismissible: true, dismissLabel: '닫기', onDismiss: () => setFlashItems([]), id: 'permalink-missing' }]);
       return;
     }
-    // 기본 정렬(최신순) 목록에서 그 기사가 있는 페이지로 이동한다.
+    // 정렬·필터가 바뀌었을 수 있으니 필터를 풀고 기본 정렬(최신순)에서 그 기사가 있는 페이지로 이동한다.
+    setQuery({ tokens: [], operation: 'and' });
+    setSortingColumn({ sortingField: 'pubDate' });
+    setSortingDescending(true);
     const index = [...items].sort((a, b) => (b.pubDate || '').localeCompare(a.pubDate || '')).findIndex(i => i.id === id);
     setPage(Math.floor(Math.max(0, index) / pageSize) + 1);
     setSelectedItems([found]);
     setSplitOpen(true);
-  }, [items, loading, permalinkDone, pageSize]);
+  }, [items, pageSize]);
+  useEffect(() => {
+    if (loading || !items.length) return;
+    openPermalink();
+    setPermalinkDone(true);
+  }, [items, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!permalinkDone) return;
+    window.addEventListener('hashchange', openPermalink);
+    return () => window.removeEventListener('hashchange', openPermalink);
+  }, [openPermalink, permalinkDone]);
   useEffect(() => {
     if (!permalinkDone) return;
     const id = selectedItems[0]?.id;
@@ -366,9 +378,11 @@ export default function App() {
   }, [selectedItems, permalinkDone]);
   const copyPermalink = (item: Article) => {
     const url = articlePermalink(item.id);
-    navigator.clipboard?.writeText(url).then(
+    const fallback = () => { window.prompt('이 링크를 복사하세요', url); };
+    if (!navigator.clipboard?.writeText) { fallback(); return; }
+    navigator.clipboard.writeText(url).then(
       () => setFlashItems([{ type: 'success', content: '링크를 복사했습니다.', dismissible: true, dismissLabel: '닫기', onDismiss: () => setFlashItems([]), id: 'permalink-copied' }]),
-      () => window.prompt('이 링크를 복사하세요', url),
+      fallback,
     );
   };
 
