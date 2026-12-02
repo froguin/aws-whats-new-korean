@@ -8,12 +8,15 @@
 
 /* Freesentation (한글, SIL OFL 1.1, https://github.com/Freesentation/freesentation)
    공식 저장소를 jsDelivr CDN으로 받는다(커밋 고정). 굵기별 약 470kB라서 내장하지 않고,
-   화면에 쓰인 굵기만 내려받는다. Ember Modern에 한글이 없어 한글만 이 폰트로 그려진다. */
+   화면에 쓰인 굵기만 내려받는다. Ember Modern에 한글이 없어 한글만 이 폰트로 그려진다.
+   size-adjust 105%: 같은 줄의 영문(Ember)보다 한글이 작아 보여 한글 글자만 5% 키운다(영문 크기는 그대로).
+   reinvent.awskr.net, bedrock-compare.awskr.net과 같은 값. */
 @font-face {
   font-family: "Freesentation";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
+  size-adjust: 105%;
   src: url("https://cdn.jsdelivr.net/gh/Freesentation/freesentation@98f6b841fca55a23fbb0f9eb91acda0e16a676ea/woff2/Freesentation-4Regular.woff2") format("woff2");
 }
 @font-face {
@@ -21,6 +24,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
+  size-adjust: 105%;
   src: url("https://cdn.jsdelivr.net/gh/Freesentation/freesentation@98f6b841fca55a23fbb0f9eb91acda0e16a676ea/woff2/Freesentation-5Medium.woff2") format("woff2");
 }
 @font-face {
@@ -28,6 +32,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
+  size-adjust: 105%;
   src: url("https://cdn.jsdelivr.net/gh/Freesentation/freesentation@98f6b841fca55a23fbb0f9eb91acda0e16a676ea/woff2/Freesentation-6SemiBold.woff2") format("woff2");
 }
 @font-face {
@@ -35,6 +40,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
+  size-adjust: 105%;
   src: url("https://cdn.jsdelivr.net/gh/Freesentation/freesentation@98f6b841fca55a23fbb0f9eb91acda0e16a676ea/woff2/Freesentation-7Bold.woff2") format("woff2");
 }
 
