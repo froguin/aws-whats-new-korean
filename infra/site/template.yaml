@@ -72,6 +72,12 @@ Parameters:
     Description: >-
       OIDC subject allowed to deploy (e.g. repo:froguin/kiro-handbook:ref:refs/heads/main).
       Empty = do not create a deploy role.
+  BedrockModels:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: >-
+      Bedrock model ids the deploy role may invoke through their global cross-region inference
+      profiles (e.g. amazon.ergo-1.0,anthropic.claude-opus-5-5). Empty = no Bedrock access.
 
 Conditions:
   HasAlias: !Equals [!Ref AttachAlias, 'true']
@@ -84,6 +90,9 @@ Conditions:
   IsPrecompressed: !Equals [!Ref UrlMode, precompressed]
   RateBlocks: !Equals [!Ref RateLimitAction, Block]
   CreateDeployRole: !Not [!Equals [!Ref GitHubSubject, '']]
+  AllowBedrock: !And
+    - !Condition CreateDeployRole
+    - !Not [!Equals [!Join ['', !Ref BedrockModels], '']]
 
 Resources:
   # ---------------------------------------------------------------- storage
@@ -370,6 +379,40 @@ Resources:
                 Effect: Allow
                 Action: cloudfront:CreateInvalidation
                 Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}'
+
+  # Optional: let the deploy role call the listed Bedrock models (e.g. a site that summarizes in CI).
+  # A global inference profile routes to any commercial region (its model ARN has an empty region),
+  # so the foundation-model ARNs use a region wildcard and are allowed only through a global profile.
+  BedrockInvokePolicy:
+    Type: AWS::IAM::RolePolicy
+    Condition: AllowBedrock
+    Properties:
+      RoleName: !Ref DeployRole
+      PolicyName: bedrock-invoke
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: InvokeViaGlobalProfile
+            Effect: Allow
+            Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+            # Fn::Join needs a literal delimiter, so the partition is written out and the profile account
+            # is a wildcard (a role can only use profiles it can see anyway).
+            Resource: !Split
+              - ','
+              - !Sub
+                - 'arn:aws:bedrock:*:*:inference-profile/global.${Ids}'
+                - Ids: !Join [',arn:aws:bedrock:*:*:inference-profile/global.', !Ref BedrockModels]
+          - Sid: InvokeRoutedModels
+            Effect: Allow
+            Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+            Resource: !Split
+              - ','
+              - !Sub
+                - 'arn:aws:bedrock:*::foundation-model/${Ids}'
+                - Ids: !Join [',arn:aws:bedrock:*::foundation-model/', !Ref BedrockModels]
+            Condition:
+              StringLike:
+                bedrock:InferenceProfileArn: !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/global.*'
 
 Outputs:
   DistributionId:
