@@ -24,9 +24,24 @@ function cloudscapeFontToken(): Plugin {
       hash = found[0];
     },
     transform(code, id) {
-      if (!id.split('?')[0].replace(/\\/g, '/').endsWith('/src/fonts.css')) return null;
+      const file = id.split('?')[0].replace(/\\/g, '/');
+      // Cloudscape's own CSS names "Open Sans" as the default value of the font token and as the
+      // fallback in every var(--font-family-*, ...). Where a component reads the token before
+      // src/fonts.css applies (lazy chunks, portals), the fallback wins and English renders in
+      // Open Sans. Replace it everywhere so every Latin run uses Ember Modern.
+      if (file.includes('/node_modules/@cloudscape-design/') && /\.css$/.test(file) && code.includes('Open Sans')) {
+        return { code: code.replace(/"Open Sans"|'Open Sans'|\bOpen Sans\b/g, '"Ember Modern Text UI", "Freesentation"'), map: null };
+      }
+      if (!file.endsWith('/src/fonts.css')) return null;
       if (!code.includes(PLACEHOLDER)) this.error(`${PLACEHOLDER} not found in src/fonts.css`);
       return { code: code.replaceAll(PLACEHOLDER, hash), map: null };
+    },
+    // Fail loudly if "Open Sans" survives anywhere in the output (CSS assets or JS chunks).
+    generateBundle(_, bundle) {
+      const text = (f: (typeof bundle)[string]) => f.type === 'chunk' ? f.code
+        : typeof f.source === 'string' ? f.source : new TextDecoder().decode(f.source);
+      const left = Object.values(bundle).filter(f => /\.(css|js)$/.test(f.fileName) && text(f).includes('Open Sans'));
+      if (left.length) this.error(`"Open Sans" still in ${left.map(f => f.fileName).join(', ')}`);
     },
   };
 }
